@@ -1,0 +1,296 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>Золотой заплыв</title>
+<meta name="description" content="Нырни в золото вместе с Бароном Бульком. Собирай стопки монет и бросай их в сундуки с таким же знаком.">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Золотой заплыв">
+<meta property="og:description" content="Ныряй в золото с Бароном Бульком! Разбери горы монет в девяти залах и собери коллекцию самоцветов.">
+<meta property="og:url" content="https://andreibohun-hash.github.io/gold-dive/">
+<meta property="og:image" content="https://andreibohun-hash.github.io/gold-dive/assets/share.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Барон Бульк в очках для плавания купается в золотых монетах.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#062839">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="icon" type="image/svg+xml" href="assets/icon.svg?v=14e68f5a2d73">
+<link rel="stylesheet" href="assets/ui.css?v=14e68f5a2d73">
+<link rel="preload" href="vendor/three.js?v=14e68f5a2d73" as="script">
+<link rel="preload" href="assets/logo.svg?v=14e68f5a2d73" as="image" type="image/svg+xml">
+<link rel="preload" href="vendor/nunito-cyr.woff2?v=14e68f5a2d73" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="vendor/nunito-latin.woff2?v=14e68f5a2d73" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="assets/baron-faces.webp?v=14e68f5a2d73" as="image" type="image/webp">
+</head>
+<body>
+<main id="frame" aria-label="Золотой заплыв">
+  <canvas id="world" aria-label="Хранилище Барона Булька"></canvas>
+  <canvas id="effects" aria-hidden="true"></canvas>
+  <section id="screen"></section>
+  <section id="overlay" hidden></section>
+  <div id="toast" role="status" hidden></div>
+  <div id="load"><img src="assets/icon.svg?v=14e68f5a2d73" width="82" height="82" alt=""><span>Открываем хранилище…</span></div>
+</main>
+<script>
+'use strict';
+/* ЯДРО */
+// All board units are virtual. Time parameters use seconds on the game clock.
+const CFG = Object.freeze({
+  W:420,                // guaranteed width for aiming, projection and effects
+  BOARD:480,            // playable depth before projection into the viewport
+  EDGE:38,              // margin to protect outside columns
+  COIN:64,              // nominal diameter of the closest exposed face
+  SCOOP:78,             // attraction radius during a sweep
+  TOUCH:43,             // forgiving first contact to select a metal
+  TAP:9,                // pointer drift allowed while tapping
+  STACK:16,             // carry limit, visual bounce as soon as it is reached
+  GAP:51.5,             // minimum gap between stamped centers on the felt
+  SETTLE:.345,           // one downward slide, with a damped landing
+  FINAL:3,              // pull the last few free coins of a metal together
+  FLICK:510,            // min upward speed for a thrown stack in virtual units/s
+  FLIGHT:.365,          // ballistic flight to a chest
+  PICK:.195,            // magnetic snap to the fingers
+  POUR:.024,            // interval between coins in the airborne fan
+  END:.74,              // pause to hear the final clink before opening the vault
+  OPEN:1.04,            // length of the unlock and prize reveal
+  DEAL:.48,             // introductory cascade of coins
+  INTRO:7.15,           // full cinematic, from windup through the match cut
+  SHORT:3.64,           // shorter swim reel for later rooms
+  INTRO_MATCH:.56,      // transition from flying coin to the playable stack
+  MEDAL:1.72,           // relative number of throws allowed for two stars
+  SILENCE:4.4,          // interval between first-time gesture hints
+  TOAST:1.7,            // lifetime of unobtrusive messages
+  MAX_DPR:2,            // texture density limit on phones
+  SLOW_FPS:26,          // a steady 30 Hz low-power display keeps full detail
+  MIN_DPR:1.2,          // minimum 3D detail when GPU time is scarce
+  DPR_STEP:.4,          // density adjustment without moving input or the HUD
+  SAVE:'gold-dive.v1',   // private key on the shared origin
+});
+const METALS=[
+  {name:'Золото',sign:'Звезда',color:'#ffca32',dark:'#b05b09',symbol:'star'},
+  {name:'Серебро',sign:'Луна',color:'#b9eeff',dark:'#2866a6',symbol:'moon'},
+  {name:'Медь',sign:'Сердце',color:'#ff8866',dark:'#b33c30',symbol:'heart'}
+];
+// Front face of each pile. Dots are exposed floor. Lower bands are generated
+// with their own seed. Band strength, twist and landmark piles change the route.
+const LEVELS=[
+ {name:'Первый нырок',gem:'Солнечный топаз',hue:'#ffbd1a',seed:187,medallion:0,par:11,depth:[.29],order:[0,1,2],pattern:[
+   '.00122.','0001122','2001112','2200211','1222001','1120002','1100022','0110222','.11002.']},
+ {name:'Прилив серебра',gem:'Аквамарин',hue:'#26dcff',seed:977,medallion:1,par:13,depth:[.64,.07],order:[0,1,2],pattern:[
+   '000.222','0011122','0112112','1102011','.00200.','1001002','1101012','2211122','222.000']},
+ {name:'Розовый риф',gem:'Рубин',hue:'#ff3653',seed:312,medallion:2,par:13,depth:[.83,.29],order:[2,0,1],pattern:[
+   '1220221','2222222','2202022','1222221','0122210','0012100','1002001','1100011','.11011.']},
+ {name:'Двойное дно',gem:'Изумруд',hue:'#13f198',seed:845,medallion:0,par:14,depth:[.98,.52],order:[1,2,0],pattern:[
+   '.11000.','1122220','1220020','120.020','0201021','020.021','0200221','0222211','.00011.']},
+ {name:'Звёздный водоворот',gem:'Аметист',hue:'#c677ff',seed:1151,medallion:0,par:16,depth:[.93,.72,.15],order:[2,1,0],pattern:[
+   '0021200','0221220','2210122','1100011','0001000','1100011','2210122','0221220','0021200']},
+ {name:'Большая волна',gem:'Сапфир',hue:'#427bff',seed:461,medallion:1,par:17,depth:[1,.8,.42],order:[1,0,2],pattern:[
+   '.00122.','1000122','2100012','2210011','2221001','1222100','0122210','0012221','.00122.']},
+ {name:'Золотые острова',gem:'Цитрин',hue:'#ff7b12',seed:722,medallion:0,par:18,depth:[1,.9,.61,.18],order:[0,2,1],pattern:[
+   '010.020','1012102','010.020','.21212.','2210122','.21212.','020.010','2021201','020.010']},
+ {name:'Северное сияние',gem:'Розовая шпинель',hue:'#ff65cd',seed:814,medallion:2,par:24,depth:[1,1,.85,.39],order:[1,2,0],pattern:[
+   '0201020','2021202','1120211','0211120','2000002','0211120','1120211','2021202','0201020']},
+ {name:'Сердце хранилища',gem:'Бриллиант',hue:'#dcfbff',seed:2401,medallion:1,par:25,depth:[1,1,1,.76],order:[0,1,2],pattern:[
+   '0122210','1200021','2011102','2012102','2010102','2012102','2011102','1200021','0122210']},
+];
+
+function mulberry32(seed){
+  let a = seed >>> 0;
+  return function(){
+    a = (a + 0x6D2B79F5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+function createState(num=1){
+  const n=Math.min(LEVELS.length, Math.max(1,num|0));
+  const l=LEVELS[n-1], rnd=mulberry32(l.seed), range=(a,b)=>a+(b-a)*rnd();
+  const piles=[],coins=[],totals=[0,0,0];
+  const rows=l.pattern.length, cols=l.pattern[0].length;
+  l.pattern.forEach((row,j)=>[...row].forEach((char,i)=>{
+    if(char==='.')return;
+    const bank=[+char];
+    for(const prob of l.depth){
+      if(rnd()>prob)break;
+      // The next exposed band is usually a different metal.
+      bank.unshift((bank[0]+(rnd()<.17?0:1+Math.floor(rnd()*2)))%3);
+    }
+    const edge=CFG.EDGE, x=edge+i*(CFG.W-2*edge)/(cols-1)
+      +(j%2?1:-1)*range(3,10)+(i>0&&i<cols-1?range(-8,8):range(-2,2));
+    const y=edge+j*(CFG.BOARD-edge*2)/(rows-1)+range(-9,9);
+    const pile={i:piles.length,x,y,col:i,row:j,ids:[]};
+    piles.push(pile);
+    bank.forEach((type,h)=>{
+      const id=coins.length;
+      coins.push({id,p:pile.i,h,type,x:x+range(-3.9,3.9),y:y+range(-3.8,3.8),
+        yaw:range(-.55,.55),pitch:range(-.19,.21),roll:range(-.23,.23),size:range(.94,1.04)});
+      totals[type]++;
+      pile.ids.push(id);
+    });
+  }));
+  // Relax the initial throws just enough to expose each stamp. This does
+  // not simulate time. Repeating the same room always yields the same anchors.
+  const before=piles.map(p=>({x:p.x,y:p.y}));
+  for(let pass=0;pass<14;pass++){
+    for(let i=0;i<piles.length;i++){
+      const a=piles[i];
+      for(let j=i+1;j<piles.length;j++){
+        const b=piles[j],dx=b.x-a.x,dy=b.y-a.y,d=Math.hypot(dx,dy*1.155);
+        if(d>0&&d<CFG.GAP){
+          const k=(CFG.GAP/d-1)*.52;
+          a.x-=dx*k;a.y-=dy*k;b.x+=dx*k;b.y+=dy*k;
+        }
+      }
+      a.x=Math.max(38,Math.min(CFG.W-38,a.x));
+      a.y=Math.max(32,Math.min(CFG.BOARD-32,a.y));
+    }
+  }
+  for(const c of coins){
+    c.x+=piles[c.p].x-before[c.p].x;
+    c.y+=piles[c.p].y-before[c.p].y;
+  }
+  return {n,piles,coins,totals,spots:piles.map(p=>p.i),banked:[0,0,0],held:[],history:[],count:0};
+}
+// Gravity operates only after banking a whole stack. During a sweep the player
+// owns the route. Each group keeps its identity and layer order when it slides.
+function settlePiles(g){
+  const lanes=Array.from({length:7},()=>[]);
+  for(let i=g.piles.length-1;i>=0;i--){
+    const p=g.piles[i],lane=lanes[p.col];lane.push(p.i);
+    g.spots[p.i]=p.ids.length?lane.shift():p.i;
+  }
+}
+function locationOf(g,id){
+  const c=g.coins[id],a=g.piles[c.p],b=g.piles[g.spots[c.p]];
+  return {x:c.x+(b.x-a.x),y:c.y+(b.y-a.y)};
+
+}
+function cloneState(g){
+  return {...g,spots:g.spots.slice(),piles:g.piles.map(p=>({...p,ids:p.ids.slice()})),
+    banked:g.banked.slice(),held:g.held.slice(),history:g.history.slice()};
+}
+function metal(g){ return g.held.length?g.coins[g.held[0]].type:-1; }
+function isWin(g){return g.count===g.coins.length;}
+function stars(g){
+  const par=LEVELS[g.n-1].par;
+  return g.history.length<=par ? 3 : g.history.length<=Math.floor(par*CFG.MEDAL) ? 2 : 1;
+}
+function legalMoves(g){
+  if(g.held.length>=CFG.STACK)return [];
+  const type=metal(g),ids=[];
+  for(const p of g.piles){
+    const id=p.ids[p.ids.length-1];
+    if(id!==undefined && (type<0||g.coins[id].type===type)) ids.push(id);
+  }
+  return ids;
+}
+// Pick a specific face. A coin can occupy exactly one of three places:
+// pile, hand, or a committed throw. All pointer, keyboard and bot input uses this.
+function collect(g,id){
+  const c=g.coins[id], type=metal(g);
+  if(!c||g.held.length>=CFG.STACK||(type!==-1&&c.type!==type))return false;
+  const stack=g.piles[c.p].ids;
+  if(stack[stack.length-1]!==id)return false;
+  g.held.push(stack.pop());return true;
+}
+// x,y below are in screen units. A renderer may substitute projected face centers
+// in the same coordinate system as the pointer. The solver uses the virtual plane.
+function sweep(g,x,y,points=null,reach=1){
+  const start=g.held.length, todo=legalMoves(g).map(id=>{
+    const p=points?.[id]||locationOf(g,id);
+    return {id,d:Math.hypot(p.x-x,(p.y-y)*1.13)};
+  }).sort((a,b)=>a.d-b.d||a.id-b.id);
+  if(!todo.length||(!start&&todo[0].d>CFG.TOUCH*reach))return [];
+  for(const it of todo){
+    if(it.d>CFG.SCOOP*reach)break;
+    collect(g,it.id);
+  }
+  const m=metal(g);
+  if(g.held.length>start&&g.totals[m]-g.banked[m]-g.held.length<=CFG.FINAL){
+    for(const id of legalMoves(g)) collect(g,id);
+  }
+  return g.held.slice(start);
+}
+function deposit(g,type){
+  if(!g.held.length||type!==metal(g))return false;
+  const ids=g.held;
+  g.history.push({type,ids});g.count+=ids.length;g.banked[type]+=ids.length;
+  g.held=[];settlePiles(g);return true;
+}
+function undoMove(g){
+  let ids=g.held;
+  if(ids.length)g.held=[];
+  else{
+    const last=g.history.pop();
+    if(!last)return false;
+    ids=last.ids;g.count-=ids.length;g.banked[last.type]-=ids.length;
+  }
+  for(let i=ids.length-1;i>=0;i--){
+    const id=ids[i];g.piles[g.coins[id].p].ids.push(id);
+  }
+  settlePiles(g);
+  return ids;
+}
+function applyMove(g,ids){
+  if(!Array.isArray(ids)||ids.length===0||g.held.length)return false;
+  for(const id of ids){
+    if(!collect(g,id)){if(g.held.length)undoMove(g);return false;}
+  }
+  return deposit(g,metal(g));
+}
+// Bot takes the fullest visible color and follows a contiguous path until full.
+// A weaker player stops when the next exposed group is across the board.
+function nextGrab(g,style='greedy',rnd=mulberry32(1)){
+  const s=cloneState(g),available=legalMoves(s);
+  if(!s.held.length&&!available.length)return [];
+  const counts=[0,0,0];
+  for(const id of available)counts[g.coins[id].type]++;
+  const target=s.held.length?metal(s):style==='greedy'?counts.indexOf(Math.max(...counts))
+    :g.coins[available[Math.floor(rnd()*available.length)]].type;
+  let last=null;
+  while(s.held.length<CFG.STACK){
+    const ids=legalMoves(s).filter(id=>s.coins[id].type===target);
+    if(!ids.length)break;
+    if(last)ids.sort((a,b)=>dist(a)-dist(b)||a-b);
+    function dist(id){const c=locationOf(s,id);return Math.hypot(c.x-last.x,c.y-last.y);}
+    if(style==='random'){
+      collect(s,ids[Math.floor(rnd()*ids.length)]);
+      if(rnd()<.67)break;
+    }else{
+      if(last&&style==='novice'&&dist(ids[0])>CFG.SCOOP*1.6)break;
+      last=locationOf(s,ids[0]);
+      sweep(s,last.x,last.y);
+    }
+  }
+  return s.held;
+}
+function solve(g,style='greedy',seed=1){
+  const s=cloneState(g),turns=[],rnd=mulberry32(seed);
+  if(s.held.length)undoMove(s);
+  while(!isWin(s)&&turns.length<s.coins.length){
+    const ids=nextGrab(s,style,rnd);
+    if(!applyMove(s,ids))throw Error('Stalled on level '+s.n);
+    turns.push(ids);
+  }
+  return turns;
+}
+/* КОНЕЦ ЯДРА */
+</script>
+<script src="vendor/three.js?v=14e68f5a2d73"></script>
+<script src="assets/mint.js?v=14e68f5a2d73"></script>
+<script src="assets/baron.js?v=14e68f5a2d73"></script>
+<script src="assets/vault.js?v=14e68f5a2d73"></script>
+<script src="assets/scenery.js?v=14e68f5a2d73"></script>
+<script src="assets/cinema.js?v=14e68f5a2d73"></script>
+<script src="assets/table.js?v=14e68f5a2d73"></script>
+<script src="assets/audio.js?v=14e68f5a2d73"></script>
+<script src="assets/fx.js?v=14e68f5a2d73"></script>
+<script src="assets/ui.js?v=14e68f5a2d73"></script>
+<script src="assets/game.js?v=14e68f5a2d73"></script>
+</body>
+</html>
