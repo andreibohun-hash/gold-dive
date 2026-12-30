@@ -6,8 +6,9 @@ window.createControls=function(canvas,frame,events){
   const axes=['KeyW','KeyS','KeyA','KeyD','ArrowLeft','ArrowRight','ArrowUp','ArrowDown'];
   let stick=null,look=null,horizontal=0,vertical=0;
   function point(e){
-    const b=frame.getBoundingClientRect(),s=CFG.W/Math.min(b.width,b.height);
-    return {x:(e.clientX-b.left)*s,y:(e.clientY-b.top)*s,W:b.width*s,H:b.height*s};
+    const b=frame.getBoundingClientRect(),{W,H,rotated,left}=events.layout();
+    const u=(e.clientX-b.left)/b.width,w=(e.clientY-b.top)/b.height;
+    return {x:(rotated?w:u)*W,y:(rotated?1-u:w)*H,W,H,left};
   }
   function display(dx=0,dy=0){
     const pad=document.getElementById('stick');
@@ -27,7 +28,7 @@ window.createControls=function(canvas,frame,events){
     e.preventDefault();
     const p=point(e),b=document.getElementById('stick')?.getBoundingClientRect();
     const onPad=b&&e.clientX>b.left&&e.clientX<b.right&&e.clientY>b.top&&e.clientY<b.bottom;
-    const left=onPad||p.x<Math.min(p.W*.42,235)&&p.y>p.H*.55;
+    const left=onPad||(e.pointerType!=='mouse'&&p.x<Math.min(p.W*.39,p.left+240)&&p.y>p.H*.52);
     if(left?stick:look)return;
     const info={id:e.pointerId,start:p,prev:p,moved:false,onPad};
     if(left)stick=info;else look=info;

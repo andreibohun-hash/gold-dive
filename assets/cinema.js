@@ -43,8 +43,6 @@ function makeSea(scene,mint){
   for(let z=-7.65;z<7.22;z+=.269){
     row++;
     for(let x=-8.72;x<8.72;x+=.285){
-      if(z>1.8&&abs(x)>3.8 && x<0)continue;
-      if(z>4.5&&abs(x)>2.35)continue;
       const X=x+(row%2)*.13+r(-.1,.1),Z=z+r(-.12,.12),
        Y=surface(X,Z)+r(-.116,.065);
       const near=abs(X)<2.13&&Z>-.84&&Z<6.45;
@@ -231,8 +229,8 @@ function makeBackdrop(renderer){
   mesh(bg,new T.PlaneGeometry(2,2),shader).frustumCulled=false;
   return function(t,camera,blur,room){
     vault.update(t);
-    const w=157,h=Math.round(w/camera.aspect);
-    if(target.height!==h){target.setSize(w,h);plate.setSize(w,h);}
+    const h=camera.aspect>1?208:Math.round(157/camera.aspect),w=Math.round(h*camera.aspect);
+    if(target.height!==h||target.width!==w){target.setSize(w,h);plate.setSize(w,h);}
     const accent=shader.uniforms.accent.value;
     accent.set(0xffffff);
     if(room>1)accent.lerp(color(LEVELS[room-1].hue),.43);
@@ -261,12 +259,17 @@ window.createCinema=function(renderer,mint){
     halo(prize,0xffffff,.17,.265,.013,.26,1,true)];
   const aim=V(),tmp=V(),left=V(),right=V();
   const fine=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  function camera(x,y,z,tx,ty,tz,width,roll=0){
+  // A shift of the lens puts the Baron beside the title or reward without
+  // distorting him at the edge of a wide-angle lens. Follow the centreline
+  // again for the dive, splash and match cut into the first-person view.
+  function camera(x,y,z,tx,ty,tz,width,roll=0,fill=.8,anchor=.5){
     cam.position.set(x,y,z);aim.set(tx,ty,tz);
-    const aspectLimit=max(1,cam.aspect/.515);
-    const tangent=width*aspectLimit/(2*cam.position.distanceTo(aim)*cam.aspect);
-    cam.fov=Math.atan(tangent)*360/PI;
-    cam.lookAt(aim);cam.rotateZ(roll);cam.updateProjectionMatrix();cam.updateMatrixWorld();
+    const framing=smooth(step(.78,1.33,cam.aspect));
+    const height=width/min(cam.aspect,mix(.515,fill,framing));
+    cam.fov=Math.atan(height/(2*cam.position.distanceTo(aim)))*360/PI;
+    cam.lookAt(aim);cam.rotateZ(roll);
+    cam.setViewOffset(cam.aspect,1,(.5-anchor)*cam.aspect*framing,0,cam.aspect,1);
+    cam.updateMatrixWorld();
   }
   function body(x,y,z,pitch=0,yaw=0,roll=0){
     hero.rotation.set(pitch,yaw,roll,'YXZ');
@@ -305,7 +308,7 @@ window.createCinema=function(renderer,mint){
         obj.material.rotation=age*1.147;
       }
       water={x:0,z,force:.29};
-      camera(.12*sin(.84*age),1.955,7.61,0,1.545,z+.21,2.52+.42*(1-pop),.008*sin(.85*age));
+      camera(.12*sin(.84*age),1.955,7.61,0,1.545,z+.21,2.52+.42*(1-pop),.008*sin(.85*age),.835,.288);
       blur=.011;keylight.visible=true;
       keylight.position.set(-.37,2.29,z-.7);keylight.scale.setScalar(4.35);
     }else if(t<.59){
@@ -320,7 +323,8 @@ window.createCinema=function(renderer,mint){
       const dx=waiting?.13*sin(n*.58)+sway*.3:-.2*k;
       const zh=waiting?.061*sin(n*.81):0;
       const tilt=waiting?.012*sin(n*.7):k*.044;
-      camera(.16+dx,3.11+.13*k,3.8+zh-k*.58,0,3.075+.16*k,-1.61,2.99-.9*k,tilt);
+      camera(.16+dx,3.96-.61*k,3.8+zh-k*.58,0,2.975+.22*k,-1.61,2.99-.9*k,tilt,
+        .855-.115*k,.5+.215*(1-k));
       keylight.position.set(-.81,3.88,-3.26);keylight.scale.setScalar(4.5);
       rim.position.set(.84,2.45,-2.36);
       blur=.008+.006*k;
@@ -342,7 +346,7 @@ window.createCinema=function(renderer,mint){
       const shake=exp(-19*abs(t-2.327))*.066;
       camera(4.53-2.58*a,2.18+1.65*a+shake*cos(141*t),3.38+2.3*a,
           x,max(1.11,y-.24+zoom*.44),z+.23,4.32-1.01*zoom+.53*dive,
-          -.106+.24*a+shake*sin(t*128));
+          -.106+.24*a+shake*sin(t*128),.81,.5-.086*sin(a*PI));
       blur=.003+.005*zoom;
     }else{
       const k=smooth(step(2.94,3.36,t));
@@ -360,7 +364,7 @@ window.createCinema=function(renderer,mint){
       const rise=smooth(step(5.54,6.42,t)),pull=step(2.565,3.3,t);
       camera(-1.59+side*2.05-.49*rise,1.49+pull*.64+.37*sw+.21*rise,
         z+4.03+.32*rise,0,1.1+.326*k+.075*rise,z+.06,3.79-.98*sw+.48*rise,
-        -.065*(1-side)+.014*sin(dt*3.3));
+        -.065*(1-side)+.014*sin(dt*3.3),.87,.5+.104*k*(1-smooth(step(5.13,5.93,t))));
       hero.visible=k>.03;
       blur=.006+.0025*sw;
     }
@@ -411,7 +415,7 @@ window.createMatchCoin=function(renderer,mint){
       disc.rotation.set(PI/2+(before?TAU*(a-1):-.48*p),0,
         before?.54*(1-a):-.3*p,'ZXY');
     }
-    disc.position.set(before?-W*.215*(1-a):((land?.x??W/2)-W/2)*p,
+    disc.position.set(before?-min(W*.215,H*.18)*(1-a):((land?.x??W/2)-W/2)*p,
       before?H*(.251*sin(a*PI)-.06*(1-a)):(H/2-(land?.y??H/2))*p,0);
     const ac=renderer.autoClear;renderer.autoClear=false;renderer.clearDepth();renderer.render(scene,cam);renderer.autoClear=ac;
   };

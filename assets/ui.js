@@ -56,10 +56,10 @@ window.createUI=function(callback){
     sheet.hidden=true;sheet.replaceChildren();
     if(view==='title'){
       const room=save.rooms[n-1];
-      el.innerHTML='<img class="title-logo" src="assets/logo.svg?v=492dcae2fb90" draggable="false" alt="Золотой заплыв">'+
+      el.innerHTML='<div class="launcher"><img class="title-logo" src="assets/logo.svg?v=13b8826392ba" draggable="false" alt="Золотой заплыв">'+
        '<div class="homebar">'+btn('levels','Все залы','levels','round big')+
        action('start',room?'Продолжить':'Нырнуть!','play','action play'+(room?' resume':''))+volume(save.muted,true)+
-       '<span class="tag">Зал '+n+(room?' · '+number(g.count)+' / '+number(g.coins.length):'')+'</span></div>';
+       '<span class="tag">Зал '+n+(room?' · '+number(g.count)+' / '+number(g.coins.length):'')+'</span></div></div>';
     }else if(view==='intro'){
       el.innerHTML='<div id="chapter" hidden><span>ЗАЛ '+n+'</span><strong>'+LEVELS[n-1].name+'</strong></div>'+action('skip','Пропустить','next','skip');
     }else if(view==='game'){
@@ -75,11 +75,11 @@ window.createUI=function(callback){
     }else if(view==='win'){
       const last=n===LEVELS.length,all=LEVELS.every((_,i)=>save.records[i]);
       const stats=number(g.count)+' монет в сундуках';
-      el.innerHTML='<div class="win"><h2>'+(all?'Все залы пройдены!':'Зал '+n+' пройден!')+'</h2>'+
-        '<div class="prizeLabel"><strong>'+LEVELS[n-1].gem+'</strong><div class="stats">'+stats+'</div></div>'+
+      el.innerHTML='<div class="win"><div class="launcher"><h2>'+(all?'Все залы пройдены!':'Зал '+n+' пройден!')+'</h2>'+
+        '<div class="prizeLabel">'+cutGem(LEVELS[n-1].hue)+'<div><strong>'+LEVELS[n-1].gem+'</strong><div class="stats">'+stats+'</div></div></div>'+
         '<div class="homebar">'+btn('levels','Все залы','levels','round big')+
         action(last?'home':'next',last?'На главную':'Дальше',last?'home':'play')+
-        btn('restart','Ещё раз','reset','round big')+'</div></div>';
+        btn('restart','Ещё раз','reset','round big')+'</div></div></div>';
     }else el.replaceChildren();
   }
   function chapter(t,short){
@@ -115,12 +115,12 @@ window.createUI=function(callback){
         if(here)tip=desktop.matches?'Пробел — положить в сундук':'Нажми «В сундук»';
         else if(heldCount(g)===CFG.SLOTS||v.walk>.1||t-v.pickAt>3){
           if(desktop.matches)tip='WASD — идти · F — повернуться';
-          else tip=Math.abs(turn)>10&&v.follow<0?'Нажми на стрелку, чтобы повернуться':'Веди джойстик к сундуку';
+          else tip=Math.abs(turn)>10&&v.follow<0?'Нажми на стрелку':'Веди джойстик к сундуку';
         }
         else tip='Можно взять ещё '+(CFG.SLOTS-heldCount(g));
       }
     }else if(first&&!isWin(g)){
-      tip=desktop.matches?'WASD — идти · Е — взять · мышь — обзор':v.aim>=0?'Коснись монеты или нажми «Взять»':'Проведи по экрану, чтобы осмотреться';
+      tip=desktop.matches?'WASD — идти · E — взять':v.aim>=0?'Коснись монеты на полу':'Проведи по залу пальцем';
     }
     const key=[label,tip,type,here].join('/');
     if(navText!==key){
@@ -189,8 +189,8 @@ window.createUI=function(callback){
     const title=word=>'<h2 id="modalHeading">'+word+'</h2>';
     const controls=inner=>'<div class="panelControls">'+inner+'</div>';
     if(name==='pause'){
-      html=title('Пауза')+'<p>Зал '+n+' · '+LEVELS[n-1].name+'</p>'+
-        '<div class="breakdown">'+g.banked.map((q,m)=>'<div>'+token(m)+'<b>'+number(q)+' / '+number(g.totals[m])+'</b></div>').join('')+'</div>'+
+      html=title('Пауза')+'<div class="summary"><p>Зал '+n+'</p><strong>'+LEVELS[n-1].name+'</strong>'+
+        '<div class="breakdown">'+g.banked.map((q,m)=>'<div>'+token(m)+'<b>'+number(q)+' / '+number(g.totals[m])+'</b></div>').join('')+'</div></div>'+
         controls(action('close','Продолжить','play')+small('levels','Все залы','levels')+
         small('reel','Смотреть заплыв','movie')+small('restart','Начать заново','reset')+
         action('home','На главный экран','home','textAction'));
@@ -201,16 +201,16 @@ window.createUI=function(callback){
         const info=room?number(amount)+' / '+number(total):r?'Пройден':number(total);
         return '<button aria-label="Зал '+id+'. '+l.name+(open?'. '+info:'. Закрыт')+'" data-act="level.'+id+'" class="levelTile'+(id===n&&open?' next':'')+'"'+(open?'':' disabled')+'>'+(r?cutGem(l.hue):'')+'<span class="number">'+id+'</span>'+(open?'<small>'+info+'</small>':emblem('lock','lock'))+'</button>';
       }).join('');
-      html=title('Залы')+'<p class="scores">'+cutGem('#29edff')+'Самоцветы · '+save.records.filter(Boolean).length+' / '+LEVELS.length+'</p><div class="levels">'+list+'</div>'+
+      html=title('Залы')+'<div class="levels">'+list+'</div><div class="collection"><p class="scores">'+cutGem(LEVELS[n-1].hue)+'Самоцветы · '+save.records.filter(Boolean).length+' / '+LEVELS.length+'</p>'+
         action('unlock',save.unlockAll?'Вернуть замки':'Открыть все уровни','levels','cheat'+(save.unlockAll?' on':''))+
-        action('askReset','Сбросить прогресс','','textAction clearSave');
+        action('askReset','Сбросить прогресс','','textAction clearSave')+'</div>';
     }else if(name==='help'){
       const line=(pic,s)=>'<div class="rule"><div class="symbol">'+pic+'</div><div>'+s+'</div></div>';
       html=title('Как играть')+'<div class="rules">'+
-        line(emblem('stick'),'Веди <strong>джойстик</strong>, чтобы идти. Свайпом по залу поворачивай камеру.')+
-        line(token(0),'Коснись монеты или наведи прицел и нажми <strong>«Взять»</strong>. Можно нести три любые монеты.')+
-        line(emblem('navigate'),'Выбери монету внизу. Нажми на <strong>стрелку</strong>, чтобы посмотреть в сторону её сундука.')+
-        line(emblem('chest'),'Подойди к сундуку с таким же знаком. Каждое нажатие кладёт <strong>одну монету</strong>.')+
+        line(emblem('stick'),'Иди <strong>джойстиком</strong> слева. Проведи по залу, чтобы осмотреться.')+
+        line(token(0),'Коснись монеты или нажми <strong>«Взять»</strong>. В руке три места.')+
+        line(emblem('navigate'),'Выбери монету внизу. Нажми на <strong>стрелку</strong>, чтобы повернуться к сундуку.')+
+        line(emblem('chest'),'Подойди к такому же знаку. Каждое нажатие кладёт <strong>одну монету</strong>.')+
         '</div><p class="keys">WASD — шаги · мышь или стрелки — обзор<br>E — взять · 1–3 — выбор · F — повернуться<br>Пробел — положить · Z — отменить</p>'+controls(action('close','Понятно'));
     }else if(name==='reset'||name==='restart'){
       const all=name==='reset';

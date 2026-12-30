@@ -7,7 +7,8 @@ const {min,max,abs,hypot,floor,sin,PI}=Math;
 const {step,clamp,smooth,mix}=GoldArt;
 const motion=matchMedia('(prefers-reduced-motion: reduce)');
 let renderer,mint,film,hall,matchCoin,fx,ui,controls;
-let save=load(),view='load',g,v,H=860,W=420,width=420,top=0,bottom=0,pixel=1,edge=0;
+let save=load(),view='load',g,v,H=420,W=840,width=840,top=0,bottom=0,pixel=1,edge=0;
+let layout={W,H,rotated:false,scale:1,left:0,right:0};
 let dialogs=[],debug=false,active=false,manual=false,hidden=document.hidden,scrubbing=false;
 let origin=performance.now(),anchor=0,rate=1,screenStart=0,lastPaint=-1,noticeEnd=0;
 let tilt=0,contextLost=false,lastRAF=0,draws=0,lastMove=0;
@@ -91,20 +92,36 @@ function clearDialog(){
   const t=now();dialogs=[];setTime(t);ui.modal(null);
   document.getElementById('screen').inert=false;
 }
+// The canvas is always horizontal. A narrow, orientation-locked touch
+// browser rotates the whole scene clockwise; input uses the inverse transform.
 function resize(force=false){
   const rect=frame.getBoundingClientRect();
   if(rect.width<=0||rect.height<=0)return;
-  const scale=min(rect.width,rect.height)/CFG.W,nh=rect.height/scale,nw=rect.width/scale;
-  const dpr=min(CFG.MAX_DPR,devicePixelRatio||1);
   const css=getComputedStyle(frame);
-  const inset=side=>(parseFloat(css.getPropertyValue('--s'+side))||0)/scale;
-  const safeTop=inset('t'),safeBottom=inset('b'),side=max(inset('l'),inset('r'));
-  if(!force&&abs(width-rect.width)<.01&&abs(nh-H)<.01&&abs(nw-W)<.01&&pixel===dpr&&safeTop===top&&safeBottom===bottom&&side===edge)return;
-  W=nw;H=nh;top=safeTop;bottom=safeBottom;width=rect.width;pixel=dpr;edge=side;
-  for(const [key,value] of Object.entries({scale,vw:W+'px',vh:H+'px',top:top+'px',bottom:bottom+'px',edge:edge+'px'}))frame.style.setProperty('--'+key,value);
-  frame.classList.toggle('wide',W>H);frame.classList.toggle('compact',W<=H&&H-top-bottom<686);
-  renderer.setDrawingBufferSize(rect.width,rect.height,min(dpr,bufferCap));
-  fx.resize(W,H,floor(rect.width*dpr),floor(rect.height*dpr));
+  const rotated=css.getPropertyValue('--rotated').trim()==='1';
+  const w=rotated?rect.height:rect.width,h=rotated?rect.width:rect.height;
+  const inset=(s,gap)=>max(0,(parseFloat(css.getPropertyValue('--s'+s))||0)-gap);
+  const l=inset('l',rect.left),r=inset('r',innerWidth-rect.right);
+  const u=inset('t',rect.top),d=inset('b',innerHeight-rect.bottom);
+  const [x0,x1,y0,y1]=rotated?[u,d,r,l]:[l,r,u,d];
+  // Leave two thumb zones and the inventory clear even on a short tablet.
+  const scale=min(h/bound(h/CFG.UI_SCALE,CFG.W,CFG.UI_HEIGHT),(w-x0-x1)/610,(h-y0-y1)/378);
+  if(scale<=0)return;
+  const nw=w/scale,nh=h/scale;
+  const dpr=min(CFG.MAX_DPR,devicePixelRatio||1,Math.sqrt(CFG.VIEW_PIXELS/(w*h)));
+  const left=x0/scale,right=x1/scale,safeTop=y0/scale,safeBottom=y1/scale;
+  if(!force&&rotated===layout.rotated&&abs(width-w)<.01&&abs(nh-H)<.01&&abs(nw-W)<.01&&
+     abs(pixel-dpr)<.001&&safeTop===top&&safeBottom===bottom&&left===layout.left&&right===layout.right)return;
+  W=nw;H=nh;top=safeTop;bottom=safeBottom;width=w;pixel=dpr;edge=max(left,right);
+  layout={W,H,rotated,scale,left,right,top,bottom,edge};
+  for(const [key,value] of Object.entries({scale,vw:W+'px',vh:H+'px',top:top+'px',bottom:bottom+'px',
+      left:left+'px',right:right+'px',edge:edge+'px'}))frame.style.setProperty('--'+key,value);
+  frame.classList.toggle('tight',W-left-right<732);
+  frame.classList.toggle('large',H-top-bottom>512);
+  // On 4:3 screens put the guide below the chest lids, clear of the symbols.
+  frame.classList.toggle('low-guide',W*.5-left-H*.29<242);
+  renderer.setDrawingBufferSize(w,h,min(dpr,bufferCap));
+  fx.resize(W,H,floor(w*dpr),floor(h*dpr));
   release();lastPaint=-1;
 }
 function makeView(t,preview=false){
@@ -202,7 +219,7 @@ function winner(t){
   report('win',{room:n,coins:g.count,gem:LEVELS[n-1].gem,preview:v.preview});
   v.auto=false;v.winAt=Infinity;v.aim=-1;v.target=null;
   change('win',t);
-  fx.start('prize',t,W/2,H*.36,0,1,v.reduced);
+  fx.start('prize',t,W*.285,H*.56,0,1,v.reduced);
 }
 function toggleUnlock(value){
   save.unlockAll=value===undefined?!save.unlockAll:!!value;
@@ -298,7 +315,7 @@ function burst(name,t,target,m){
   let pt=screenPoint(target);
   const pos=project(eye(),target);
   if(!pos||pt.x<.03||pt.x>.97||pt.y<.03||pt.y>.96){
-    pt={x:W>H?(230+edge)/W:.58,y:(top+126)/H};
+    pt={x:(217+layout.left)/W,y:(top+126)/H};
   }
   fx.start(name,t,pt.x*W,pt.y*H,m,1,v.reduced);
 }
@@ -609,7 +626,7 @@ function state(){
     slots:g.slots.slice(),metals:g.slots.map(id=>g.coins[id]?.type??-1),undo:g.history.length,
     aim:v.aim,near:nearestChest(g),player:{...g.player},target:v.target?{x:v.target.x,z:v.target.z,type:v.target.type}:null,
     auto:v.auto,won:isWin(g),open:save.open,unlockAll:save.unlockAll,records:save.records.slice(),
-    sound:sound.status(),frozen:!!HOLD(),speed:rate,flights:v.flights.length,layout:{W,H,edge,top,bottom},
+    sound:sound.status(),frozen:!!HOLD(),speed:rate,flights:v.flights.length,layout:{...layout},
     renderer:{draws,width:canvas.width,height:canvas.height,calls:renderer.info.render.calls,
       triangles:renderer.info.render.triangles,coins:hall.visible,dpr:min(bufferCap,pixel)}};
 }
@@ -670,7 +687,7 @@ function debugApi(){
 function contextProblem(reason){
   console.warn('Graphics initialization',reason);
   loading.hidden=false;
-  loading.innerHTML='<img src="assets/icon.svg?v=492dcae2fb90" width="72" alt=""><span>Для хранилища нужен WebGL 2.<br>Открой игру в Safari или Chrome.</span><button class="smallAction"><span>Попробовать ещё раз</span></button>';
+  loading.innerHTML='<img src="assets/icon.svg?v=13b8826392ba" width="72" alt=""><span>Для хранилища нужен WebGL 2.<br>Открой игру в Safari или Chrome.</span><button class="smallAction"><span>Попробовать ещё раз</span></button>';
   loading.querySelector('button').onclick=()=>location.reload();
 }
 function boot(){
@@ -693,7 +710,7 @@ function boot(){
     active=false;contextProblem(err);console.error(err);return;
   }
   frame.addEventListener('pointerdown',sound.unlock,{capture:true});
-  controls=createControls(canvas,frame,{ready:canTouch,advance,input:userInput,turn,tap:onTap,key:keyEvent,
+  controls=createControls(canvas,frame,{layout:()=>layout,ready:canTouch,advance,input:userInput,turn,tap:onTap,key:keyEvent,
     tilt(p){if(view==='title')tilt=clamp(p.x/W*2-1,-1,1);}});
   canvas.addEventListener('webglcontextlost',e=>{
     e.preventDefault();setTime(now());contextLost=true;release();checkpoint();sound.stop();loading.hidden=false;

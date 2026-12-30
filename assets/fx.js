@@ -7,8 +7,9 @@ window.createEffects=function(canvas,log){
   const c=canvas.getContext('2d',{alpha:true});
   const css=getComputedStyle(document.documentElement);
   const gold=css.getPropertyValue('--gold').trim(),ink=css.getPropertyValue('--black').trim();
-  let W=CFG.W,H=880,ratio=1,list=[],seed=0,shade,foot;
+  let W=840,H=CFG.W,ratio=1,list=[],seed=0,shade,foot;
   function resize(wide,h,w,height){
+    for(const f of list){f.x*=wide/W;f.y*=h/H;}
     W=wide;H=h;canvas.width=w;canvas.height=height;
     ratio=w/W;c.setTransform(ratio,0,0,height/H,0,0);
     shade=c.createRadialGradient(W/2,H*.41,min(W,H)*.22,W/2,H*.46,max(W,H)*.65);
@@ -61,7 +62,7 @@ window.createEffects=function(canvas,log){
       }else if(prize){
         for(const [j,b] of bits.entries()){
           const u=clamp(p*1.35-b.r*.34);
-          const cx=W/2+b.dx*(310+b.k*165)*u,cy=y-(550+420*b.r)*u+1550*u*u;
+          const cx=x+b.dx*H*(.67+b.k*.33)*u,cy=y+H*(-(1.48+.85*b.r)*u+3.1*u*u);
           c.save();c.translate(cx,cy);c.rotate(b.z+u*13);c.scale(1,cos(19*u+b.z));
           c.fillStyle=['#ffe081','#52eeff','#ff6548','#fff8c4','#70f261'][j%5];
           c.fillRect(-3,-6,6,12);c.restore();
@@ -105,8 +106,7 @@ window.createEffects=function(canvas,log){
       c.fillStyle=shade;c.fillRect(0,0,W,H);
       if(view==='title'){
         c.fillStyle=foot;c.fillRect(0,H*.68,W,H*.32);
-        const turn=(t+2.35)%3.88;
-        if(turn<.86&&!v.reduced&&H>W)flash(W*.724,H*.158,14*sin(turn/.86*PI),turn*1.38);
+
       }else{
         const fade=min(step(.03,.46,mode),step(6.6,6.1,mode));
         const b=H*.055*smooth(fade);

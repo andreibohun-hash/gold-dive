@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Золотой заплыв</title>
-<meta name="description" content="Нырни в золото вместе с Бароном Бульком. Гуляй по хранилищу от первого лица, собирай по три монеты и раскладывай их по сундукам.">
+<meta name="description" content="Нырни в золото вместе с Бароном Бульком. Разбирай завалы монет от первого лица. Играй на широком экране или поверни телефон горизонтально.">
 <meta property="og:type" content="website">
 <meta property="og:title" content="Золотой заплыв">
 <meta property="og:description" content="Ныряй в золото с Бароном Бульком! Разбери горы монет в девяти залах и собери коллекцию самоцветов.">
@@ -17,14 +17,14 @@
 <meta name="theme-color" content="#062839">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<link rel="icon" type="image/svg+xml" href="assets/icon.svg?v=492dcae2fb90">
-<link rel="stylesheet" href="assets/ui.css?v=492dcae2fb90">
-<link rel="preload" href="vendor/three.js?v=492dcae2fb90" as="script">
-<link rel="preload" href="assets/logo.svg?v=492dcae2fb90" as="image" type="image/svg+xml">
-<link rel="preload" href="vendor/nunito-cyr.woff2?v=492dcae2fb90" as="font" type="font/woff2" crossorigin>
-<link rel="preload" href="vendor/nunito-latin.woff2?v=492dcae2fb90" as="font" type="font/woff2" crossorigin>
-<link rel="preload" href="assets/baron-faces.webp?v=492dcae2fb90" as="image" type="image/webp">
-<link rel="preload" href="assets/tokens.webp?v=492dcae2fb90" as="image" type="image/webp">
+<link rel="icon" type="image/svg+xml" href="assets/icon.svg?v=13b8826392ba">
+<link rel="stylesheet" href="assets/ui.css?v=13b8826392ba">
+<link rel="preload" href="vendor/three.js?v=13b8826392ba" as="script">
+<link rel="preload" href="assets/logo.svg?v=13b8826392ba" as="image" type="image/svg+xml">
+<link rel="preload" href="vendor/nunito-cyr.woff2?v=13b8826392ba" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="vendor/nunito-latin.woff2?v=13b8826392ba" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="assets/baron-faces.webp?v=13b8826392ba" as="image" type="image/webp">
+<link rel="preload" href="assets/tokens.webp?v=13b8826392ba" as="image" type="image/webp">
 </head>
 <body>
 <main id="frame" aria-label="Золотой заплыв">
@@ -33,14 +33,17 @@
   <section id="screen"></section>
   <section id="overlay" hidden></section>
   <div id="toast" role="status" hidden></div>
-  <div id="load"><img src="assets/icon.svg?v=492dcae2fb90" width="82" height="82" alt=""><span>Открываем хранилище…</span></div>
+  <div id="load"><img src="assets/icon.svg?v=13b8826392ba" width="82" height="82" alt=""><span>Открываем хранилище…</span></div>
 </main>
 <script>
 'use strict';
 /* ЯДРО */
 // The hall is measured in metres. Timings use seconds on the game clock.
 const CFG=Object.freeze({
-  W:420,                // virtual short side of the phone
+  W:420,                // reference height for the landscape phone UI
+  UI_HEIGHT:680,        // maximum virtual height for larger displays
+  UI_SCALE:1.12,        // middle range, CSS pixels per virtual unit
+  VIEW_PIXELS:2560000,  // drawing buffer budget for wide Retina displays
   SLOTS:3,              // one real coin per pocket, any combination of metals
   REACH:4.15,           // maximum horizontal picking distance
   PAD:3.88,             // distance from the open chest needed to put a coin in
@@ -484,20 +487,20 @@ function solve(g,style='greedy',seed=1){
 }
 /* КОНЕЦ ЯДРА */
 </script>
-<script src="vendor/three.js?v=492dcae2fb90"></script>
-<script src="assets/mint.js?v=492dcae2fb90"></script>
-<script src="assets/baron.js?v=492dcae2fb90"></script>
-<script src="assets/vault.js?v=492dcae2fb90"></script>
-<script src="assets/scenery.js?v=492dcae2fb90"></script>
-<script src="assets/cinema.js?v=492dcae2fb90"></script>
-<script src="assets/gallery.js?v=492dcae2fb90"></script>
-<script src="assets/coffer.js?v=492dcae2fb90"></script>
-<script src="assets/paw.js?v=492dcae2fb90"></script>
-<script src="assets/hall.js?v=492dcae2fb90"></script>
-<script src="assets/controls.js?v=492dcae2fb90"></script>
-<script src="assets/audio.js?v=492dcae2fb90"></script>
-<script src="assets/fx.js?v=492dcae2fb90"></script>
-<script src="assets/ui.js?v=492dcae2fb90"></script>
-<script src="assets/game.js?v=492dcae2fb90"></script>
+<script src="vendor/three.js?v=13b8826392ba"></script>
+<script src="assets/mint.js?v=13b8826392ba"></script>
+<script src="assets/baron.js?v=13b8826392ba"></script>
+<script src="assets/vault.js?v=13b8826392ba"></script>
+<script src="assets/scenery.js?v=13b8826392ba"></script>
+<script src="assets/cinema.js?v=13b8826392ba"></script>
+<script src="assets/gallery.js?v=13b8826392ba"></script>
+<script src="assets/coffer.js?v=13b8826392ba"></script>
+<script src="assets/paw.js?v=13b8826392ba"></script>
+<script src="assets/hall.js?v=13b8826392ba"></script>
+<script src="assets/controls.js?v=13b8826392ba"></script>
+<script src="assets/audio.js?v=13b8826392ba"></script>
+<script src="assets/fx.js?v=13b8826392ba"></script>
+<script src="assets/ui.js?v=13b8826392ba"></script>
+<script src="assets/game.js?v=13b8826392ba"></script>
 </body>
 </html>
