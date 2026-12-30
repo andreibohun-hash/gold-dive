@@ -238,6 +238,14 @@ window.createSound=function(log,offline=null){
     }
     case 'full':
       chime(t,889,.7,-.14);chime(t+.08,1333,.45,.2);break;
+    case 'step':
+      air(t,360+rnd()*80,132,.13,.073,1.08,.009,pan);
+      if(data.coins){
+        air(t+.013,2350,1408,.125,.032,1.26,.012,pan);
+        ping(t+.024,736+rnd()*572,.12,pan);
+        if(rnd()<.48)ping(t+.057,860+rnd()*648,.082,pan);
+      }
+      break;
     case 'slide':
       air(t+.07,1860,973,.38,.081,1.36,.114);
       for(let j=0;j<Math.min(5,data.n);j++)ping(t+.15+j*.033,780+rnd()*640,.2,rnd()-.5);

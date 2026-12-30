@@ -388,18 +388,29 @@ window.createCinema=function(renderer,mint){
 window.createMatchCoin=function(renderer,mint){
   const scene=new T.Scene(),cam=new T.OrthographicCamera(-1,1,1,-1,.1,6000);
   const disc=mesh(scene,mint.geometry,mint.materials[0]);
+  const headOn=new T.Quaternion().setFromEuler(new T.Euler(PI/2,0,0,'ZXY'));
+  const frame=new T.Quaternion(),coin=new T.Quaternion(),angles=new T.Euler();
   cam.position.z=2700;cam.lookAt(0,0,0);
-  return function(t,H,land,m=0){
+  return function(t,H,land,m=0,W=CFG.W){
     disc.material=mint.materials[m];
-    const W=CFG.W,cut=CFG.INTRO-CFG.INTRO_MATCH,before=t<cut;
+    const cut=CFG.INTRO-CFG.INTRO_MATCH,before=t<cut;
     if(t<5.94||t>CFG.INTRO)return;
     const a=step(5.94,cut,t),p=ease(step(cut,CFG.INTRO,t));
     const maxSize=1.24*hypot(W,H);
     cam.left=-W/2;cam.right=W/2;cam.top=H/2;cam.bottom=-H/2;cam.updateProjectionMatrix();
     const s=before?maxSize*pow(a,4.2)+28:mix(maxSize,land?.size||62,p);
     disc.scale.setScalar(s);
-    disc.rotation.set(PI/2+(before?TAU*(a-1):-.48*p),0,
-      before?.54*(1-a):-.3*p,'ZXY');
+    if(!before&&land?.coin){
+      // Express the room's stamped disc in the reel camera's local frame.
+      // Its face, tilt, size and position coincide on the final frame.
+      const c=land.coin,player=land.player;
+      frame.setFromEuler(angles.set(player.pitch,-player.yaw,0,'YXZ')).invert();
+      coin.setFromEuler(angles.set(c.rx,c.ry,c.rz,'ZXY'));
+      disc.quaternion.slerpQuaternions(headOn,frame.multiply(coin),smooth(p));
+    }else{
+      disc.rotation.set(PI/2+(before?TAU*(a-1):-.48*p),0,
+        before?.54*(1-a):-.3*p,'ZXY');
+    }
     disc.position.set(before?-W*.215*(1-a):((land?.x??W/2)-W/2)*p,
       before?H*(.251*sin(a*PI)-.06*(1-a)):(H/2-(land?.y??H/2))*p,0);
     const ac=renderer.autoClear;renderer.autoClear=false;renderer.clearDepth();renderer.render(scene,cam);renderer.autoClear=ac;

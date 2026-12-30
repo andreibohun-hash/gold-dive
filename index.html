@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Золотой заплыв</title>
-<meta name="description" content="Нырни в золото вместе с Бароном Бульком. Собирай стопки монет и бросай их в сундуки с таким же знаком.">
+<meta name="description" content="Нырни в золото вместе с Бароном Бульком. Гуляй по хранилищу от первого лица, собирай по три монеты и раскладывай их по сундукам.">
 <meta property="og:type" content="website">
 <meta property="og:title" content="Золотой заплыв">
 <meta property="og:description" content="Ныряй в золото с Бароном Бульком! Разбери горы монет в девяти залах и собери коллекцию самоцветов.">
@@ -17,13 +17,14 @@
 <meta name="theme-color" content="#062839">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<link rel="icon" type="image/svg+xml" href="assets/icon.svg?v=14e68f5a2d73">
-<link rel="stylesheet" href="assets/ui.css?v=14e68f5a2d73">
-<link rel="preload" href="vendor/three.js?v=14e68f5a2d73" as="script">
-<link rel="preload" href="assets/logo.svg?v=14e68f5a2d73" as="image" type="image/svg+xml">
-<link rel="preload" href="vendor/nunito-cyr.woff2?v=14e68f5a2d73" as="font" type="font/woff2" crossorigin>
-<link rel="preload" href="vendor/nunito-latin.woff2?v=14e68f5a2d73" as="font" type="font/woff2" crossorigin>
-<link rel="preload" href="assets/baron-faces.webp?v=14e68f5a2d73" as="image" type="image/webp">
+<link rel="icon" type="image/svg+xml" href="assets/icon.svg?v=492dcae2fb90">
+<link rel="stylesheet" href="assets/ui.css?v=492dcae2fb90">
+<link rel="preload" href="vendor/three.js?v=492dcae2fb90" as="script">
+<link rel="preload" href="assets/logo.svg?v=492dcae2fb90" as="image" type="image/svg+xml">
+<link rel="preload" href="vendor/nunito-cyr.woff2?v=492dcae2fb90" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="vendor/nunito-latin.woff2?v=492dcae2fb90" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="assets/baron-faces.webp?v=492dcae2fb90" as="image" type="image/webp">
+<link rel="preload" href="assets/tokens.webp?v=492dcae2fb90" as="image" type="image/webp">
 </head>
 <body>
 <main id="frame" aria-label="Золотой заплыв">
@@ -32,71 +33,77 @@
   <section id="screen"></section>
   <section id="overlay" hidden></section>
   <div id="toast" role="status" hidden></div>
-  <div id="load"><img src="assets/icon.svg?v=14e68f5a2d73" width="82" height="82" alt=""><span>Открываем хранилище…</span></div>
+  <div id="load"><img src="assets/icon.svg?v=492dcae2fb90" width="82" height="82" alt=""><span>Открываем хранилище…</span></div>
 </main>
 <script>
 'use strict';
 /* ЯДРО */
-// All board units are virtual. Time parameters use seconds on the game clock.
-const CFG = Object.freeze({
-  W:420,                // guaranteed width for aiming, projection and effects
-  BOARD:480,            // playable depth before projection into the viewport
-  EDGE:38,              // margin to protect outside columns
-  COIN:64,              // nominal diameter of the closest exposed face
-  SCOOP:78,             // attraction radius during a sweep
-  TOUCH:43,             // forgiving first contact to select a metal
-  TAP:9,                // pointer drift allowed while tapping
-  STACK:16,             // carry limit, visual bounce as soon as it is reached
-  GAP:51.5,             // minimum gap between stamped centers on the felt
-  SETTLE:.345,           // one downward slide, with a damped landing
-  FINAL:3,              // pull the last few free coins of a metal together
-  FLICK:510,            // min upward speed for a thrown stack in virtual units/s
-  FLIGHT:.365,          // ballistic flight to a chest
-  PICK:.195,            // magnetic snap to the fingers
-  POUR:.024,            // interval between coins in the airborne fan
-  END:.74,              // pause to hear the final clink before opening the vault
-  OPEN:1.04,            // length of the unlock and prize reveal
-  DEAL:.48,             // introductory cascade of coins
-  INTRO:7.15,           // full cinematic, from windup through the match cut
-  SHORT:3.64,           // shorter swim reel for later rooms
-  INTRO_MATCH:.56,      // transition from flying coin to the playable stack
-  MEDAL:1.72,           // relative number of throws allowed for two stars
-  SILENCE:4.4,          // interval between first-time gesture hints
-  TOAST:1.7,            // lifetime of unobtrusive messages
-  MAX_DPR:2,            // texture density limit on phones
-  SLOW_FPS:26,          // a steady 30 Hz low-power display keeps full detail
-  MIN_DPR:1.2,          // minimum 3D detail when GPU time is scarce
-  DPR_STEP:.4,          // density adjustment without moving input or the HUD
-  SAVE:'gold-dive.v1',   // private key on the shared origin
+// The hall is measured in metres. Timings use seconds on the game clock.
+const CFG=Object.freeze({
+  W:420,                // virtual short side of the phone
+  SLOTS:3,              // one real coin per pocket, any combination of metals
+  REACH:4.15,           // maximum horizontal picking distance
+  PAD:3.88,             // distance from the open chest needed to put a coin in
+  STATION_X:4.85,       // spacing of the three sorting stations
+  STATION_Z:-5.85,      // centre of each chest, near the door
+  WALL:7.65,            // side limits for first person movement
+  FRONT:-4.08,          // nearest walkable point to the chests
+  BACK:10.72,           // far edge of the vault floor
+  FIELD:7.26,           // half width of the coin carpet
+  NORTH:-3.51,          // first coin by the chests
+  SOUTH:10.33,          // last coin at the rear gallery
+  CLUMPS:762,           // irregular contact patches with loose overlapping stacks
+  DIAMETER:.57,         // typical stamped medallion
+  SPACING:.428,         // soft separation as a fraction of both diameters
+  SCATTER:.079,         // local scatter of loose coins in metres
+  RELAX:9,              // passes to spread the piles before the first frame
+  LAYERS:10,            // local height limit to keep the surface under eye level
+  EYE:1.9,              // standing eye, Y up
+  START:9.19,           // start at the foot of the diving platform
+  TILT:-.424,           // resting gaze towards nearby coins (radians)
+  LOOK_UP:.81,          // look at the gallery
+  LOOK_DOWN:-1.455,     // look at coins at your feet
+  TURN:.00635,          // radians per virtual unit of horizontal drag
+  VERTICAL:.00405,      // vertical look sensitivity
+  TAP:9,                // distinguish a coin tap from a look gesture
+  STICK:45,             // joystick throw in virtual units
+  SPEED:5.25,           // metres per second on foot
+  ACCEL:.068,           // movement response time constant
+  BRAKE:.036,           // braking time constant
+  FACE:.36,             // duration of an explicit turn to the marker
+  PICK:.18,             // pickup flight to the paw
+  FLIGHT:.39,           // flight to the chest
+  DROP:.46,             // return the selected coin onto the pile
+  END:.74,              // linger for the last clink
+  OPEN:1.04,            // reveal the hall gem
+  INTRO:7.15,           // full cinematic
+  SHORT:3.64,           // shorter swim for another hall
+  INTRO_MATCH:.56,      // flying coin wipes to the real floor
+  TOAST:1.72,           // notice timeout
+  MAX_DPR:2,            // density cap for phone screens
+  SLOW_FPS:26,          // lower 3D resolution only below a steady 30 Hz
+  MIN_DPR:1.2,          // floor of dynamic resolution scaling
+  DPR_STEP:.4,          // density adjustment
+  SAVE:'gold-dive.v2',  // independent saves for the long first-person campaign
 });
 const METALS=[
-  {name:'Золото',sign:'Звезда',color:'#ffca32',dark:'#b05b09',symbol:'star'},
-  {name:'Серебро',sign:'Луна',color:'#b9eeff',dark:'#2866a6',symbol:'moon'},
-  {name:'Медь',sign:'Сердце',color:'#ff8866',dark:'#b33c30',symbol:'heart'}
+  {name:'Золото',sign:'Звезда',label:'со звездой',color:'#ffca32',dark:'#a85809',symbol:'star'},
+  {name:'Серебро',sign:'Луна',label:'с луной',color:'#b9eeff',dark:'#2866a6',symbol:'moon'},
+  {name:'Медь',sign:'Сердце',label:'с сердцем',color:'#ff8d78',dark:'#a72e33',symbol:'heart'}
 ];
-// Front face of each pile. Dots are exposed floor. Lower bands are generated
-// with their own seed. Band strength, twist and landmark piles change the route.
+// The theme, number of pieces and exact quantities are authored, including
+// the order of the stations from left to right when facing the great door.
 const LEVELS=[
- {name:'Первый нырок',gem:'Солнечный топаз',hue:'#ffbd1a',seed:187,medallion:0,par:11,depth:[.29],order:[0,1,2],pattern:[
-   '.00122.','0001122','2001112','2200211','1222001','1120002','1100022','0110222','.11002.']},
- {name:'Прилив серебра',gem:'Аквамарин',hue:'#26dcff',seed:977,medallion:1,par:13,depth:[.64,.07],order:[0,1,2],pattern:[
-   '000.222','0011122','0112112','1102011','.00200.','1001002','1101012','2211122','222.000']},
- {name:'Розовый риф',gem:'Рубин',hue:'#ff3653',seed:312,medallion:2,par:13,depth:[.83,.29],order:[2,0,1],pattern:[
-   '1220221','2222222','2202022','1222221','0122210','0012100','1002001','1100011','.11011.']},
- {name:'Двойное дно',gem:'Изумруд',hue:'#13f198',seed:845,medallion:0,par:14,depth:[.98,.52],order:[1,2,0],pattern:[
-   '.11000.','1122220','1220020','120.020','0201021','020.021','0200221','0222211','.00011.']},
- {name:'Звёздный водоворот',gem:'Аметист',hue:'#c677ff',seed:1151,medallion:0,par:16,depth:[.93,.72,.15],order:[2,1,0],pattern:[
-   '0021200','0221220','2210122','1100011','0001000','1100011','2210122','0221220','0021200']},
- {name:'Большая волна',gem:'Сапфир',hue:'#427bff',seed:461,medallion:1,par:17,depth:[1,.8,.42],order:[1,0,2],pattern:[
-   '.00122.','1000122','2100012','2210011','2221001','1222100','0122210','0012221','.00122.']},
- {name:'Золотые острова',gem:'Цитрин',hue:'#ff7b12',seed:722,medallion:0,par:18,depth:[1,.9,.61,.18],order:[0,2,1],pattern:[
-   '010.020','1012102','010.020','.21212.','2210122','.21212.','020.010','2021201','020.010']},
- {name:'Северное сияние',gem:'Розовая шпинель',hue:'#ff65cd',seed:814,medallion:2,par:24,depth:[1,1,.85,.39],order:[1,2,0],pattern:[
-   '0201020','2021202','1120211','0211120','2000002','0211120','1120211','2021202','0201020']},
- {name:'Сердце хранилища',gem:'Бриллиант',hue:'#dcfbff',seed:2401,medallion:1,par:25,depth:[1,1,1,.76],order:[0,1,2],pattern:[
-   '0122210','1200021','2011102','2012102','2010102','2012102','2011102','1200021','0122210']},
+ {name:'Первый нырок',gem:'Солнечный топаз',hue:'#ffbd1a',seed:187,medallion:0,order:[1,0,2],totals:[1080,570,450]},
+ {name:'Прилив серебра',gem:'Аквамарин',hue:'#26dcff',seed:977,medallion:1,order:[0,1,2],totals:[750,990,450]},
+ {name:'Розовый риф',gem:'Рубин',hue:'#ff3653',seed:312,medallion:2,order:[2,0,1],totals:[810,480,990]},
+ {name:'Двойное дно',gem:'Изумруд',hue:'#13f198',seed:845,medallion:0,order:[1,2,0],totals:[1080,720,540]},
+ {name:'Звёздный водоворот',gem:'Аметист',hue:'#c677ff',seed:1151,medallion:0,order:[2,1,0],totals:[1260,600,570]},
+ {name:'Большая волна',gem:'Сапфир',hue:'#427bff',seed:461,medallion:1,order:[1,0,2],totals:[810,1050,660]},
+ {name:'Золотые острова',gem:'Цитрин',hue:'#ff7b12',seed:722,medallion:0,order:[0,2,1],totals:[1485,660,465]},
+ {name:'Северное сияние',gem:'Розовая шпинель',hue:'#ff65cd',seed:814,medallion:2,order:[1,2,0],totals:[1080,810,810]},
+ {name:'Сердце хранилища',gem:'Бриллиант',hue:'#dcfbff',seed:2401,medallion:1,order:[0,1,2],totals:[1200,900,900]}
 ];
-
 function mulberry32(seed){
   let a = seed >>> 0;
   return function(){
@@ -107,190 +114,390 @@ function mulberry32(seed){
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
 }
-function createState(num=1){
-  const n=Math.min(LEVELS.length, Math.max(1,num|0));
-  const l=LEVELS[n-1], rnd=mulberry32(l.seed), range=(a,b)=>a+(b-a)*rnd();
-  const piles=[],coins=[],totals=[0,0,0];
-  const rows=l.pattern.length, cols=l.pattern[0].length;
-  l.pattern.forEach((row,j)=>[...row].forEach((char,i)=>{
-    if(char==='.')return;
-    const bank=[+char];
-    for(const prob of l.depth){
-      if(rnd()>prob)break;
-      // The next exposed band is usually a different metal.
-      bank.unshift((bank[0]+(rnd()<.17?0:1+Math.floor(rnd()*2)))%3);
-    }
-    const edge=CFG.EDGE, x=edge+i*(CFG.W-2*edge)/(cols-1)
-      +(j%2?1:-1)*range(3,10)+(i>0&&i<cols-1?range(-8,8):range(-2,2));
-    const y=edge+j*(CFG.BOARD-edge*2)/(rows-1)+range(-9,9);
-    const pile={i:piles.length,x,y,col:i,row:j,ids:[]};
-    piles.push(pile);
-    bank.forEach((type,h)=>{
-      const id=coins.length;
-      coins.push({id,p:pile.i,h,type,x:x+range(-3.9,3.9),y:y+range(-3.8,3.8),
-        yaw:range(-.55,.55),pitch:range(-.19,.21),roll:range(-.23,.23),size:range(.94,1.04)});
-      totals[type]++;
-      pile.ids.push(id);
-    });
-  }));
-  // Relax the initial throws just enough to expose each stamp. This does
-  // not simulate time. Repeating the same room always yields the same anchors.
-  const before=piles.map(p=>({x:p.x,y:p.y}));
-  for(let pass=0;pass<14;pass++){
-    for(let i=0;i<piles.length;i++){
-      const a=piles[i];
-      for(let j=i+1;j<piles.length;j++){
-        const b=piles[j],dx=b.x-a.x,dy=b.y-a.y,d=Math.hypot(dx,dy*1.155);
-        if(d>0&&d<CFG.GAP){
-          const k=(CFG.GAP/d-1)*.52;
-          a.x-=dx*k;a.y-=dy*k;b.x+=dx*k;b.y+=dy*k;
-        }
+const bound=(x,lo,hi)=>Math.max(lo,Math.min(hi,x));
+const wrapAngle=a=>Math.atan2(Math.sin(a),Math.cos(a));
+const flatDist=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
+const heldCount=g=>g.slots.reduce((cnt,i)=>cnt+(i>=0?1:0),0);
+const activeCoin=g=>g.coins[g.slots[g.active]];
+const metal=g=>activeCoin(g)?.type??-1;
+const isWin=g=>g.count===g.coins.length;
+const isTop=(g,id)=>{
+  const c=g.coins[id];
+  return !!c&&c.pile>=0&&g.piles[c.pile].ids.at(-1)===id;
+};
+const accessible=(g,id)=>isTop(g,id)&&flatDist(g.player,g.coins[id])<=CFG.REACH;
+const station=(g,m)=>g.stations[m];
+function nearestChest(g){
+  let best=-1,dist=CFG.PAD;
+  for(const s of g.stations){
+    const d=flatDist(g.player,s);
+    if(d<=dist&&Math.abs(g.player.x-s.x)<=CFG.STATION_X*.5){dist=d;best=s.type;}
+  }
+  return best;
+}
+// Starting positions are sampled throughout the room, then relaxed without
+// a grid. The seed shapes broad hills and little towers with thinner paths.
+function pileField(rnd){
+  const piles=[],count=CFG.CLUMPS;
+  const hills=Array.from({length:13},()=>({x:(rnd()*2-1)*7.1,z:-3.4+rnd()*14,r:.6+rnd()*1.54,w:.35+1.6*rnd()}));
+  for(let i=0;i<count;i++){
+    let best=-1,x=0,z=0;
+    for(let k=0;k<8;k++){
+      const a=(2*rnd()-1)*CFG.FIELD,b=CFG.NORTH+rnd()*(CFG.SOUTH-CFG.NORTH);
+      let near=100;
+      for(let j=0;j<i;j++){
+        const p=piles[j],d=(a-p.x)**2+(b-p.z)**2;
+        if(d<near)near=d;
+        if(near<best)break;
       }
-      a.x=Math.max(38,Math.min(CFG.W-38,a.x));
-      a.y=Math.max(32,Math.min(CFG.BOARD-32,a.y));
+      if(near>best){best=near;x=a;z=b;}
+    }
+    const size=CFG.DIAMETER*(.81+.35*rnd());
+    piles.push({i,x,z,size,ids:[],tower:rnd()<.087});
+  }
+  for(let pass=0;pass<CFG.RELAX;pass++){
+    for(let i=0;i<count;i++){
+      const a=piles[i];
+      for(let j=i+1;j<count;j++){
+        const b=piles[j],dx=b.x-a.x,dz=b.z-a.z;
+        if(Math.abs(dx)>.7||Math.abs(dz)>.7)continue;
+        const want=CFG.SPACING*(a.size+b.size),sq=dx*dx+dz*dz;
+        if(sq>=want*want||!sq)continue;
+        const f=(want/Math.sqrt(sq)-1)*.52;
+        a.x-=dx*f;a.z-=dz*f;b.x+=dx*f;b.z+=dz*f;
+      }
+      a.x=bound(a.x,-CFG.FIELD,CFG.FIELD);
+      a.z=bound(a.z,CFG.NORTH,CFG.SOUTH);
     }
   }
-  for(const c of coins){
-    c.x+=piles[c.p].x-before[c.p].x;
-    c.y+=piles[c.p].y-before[c.p].y;
+  for(const p of piles){
+    p.weight=.42+rnd()*.85+(p.tower?1.44:0);
+    for(const a of hills)p.weight+=a.w*Math.exp(-((p.x-a.x)**2+(p.z-a.z)**2)/(a.r*a.r));
   }
-  return {n,piles,coins,totals,spots:piles.map(p=>p.i),banked:[0,0,0],held:[],history:[],count:0};
+  return piles;
 }
-// Gravity operates only after banking a whole stack. During a sweep the player
-// owns the route. Each group keeps its identity and layer order when it slides.
-function settlePiles(g){
-  const lanes=Array.from({length:7},()=>[]);
-  for(let i=g.piles.length-1;i>=0;i--){
-    const p=g.piles[i],lane=lanes[p.col];lane.push(p.i);
-    g.spots[p.i]=p.ids.length?lane.shift():p.i;
+function place(g,id,pile,returned=false){
+  const c=g.coins[id],p=g.piles[pile],prev=g.coins[p.ids.at(-1)];
+  c.pile=pile;c.returned=returned;
+  c.x=p.x+c.dx;c.z=p.z+c.dz;
+  c.y=prev?prev.y+.073*(prev.size+c.size)+.005:c.size*(.072+.35*Math.hypot(c.rx,c.rz));
+  c.layer=p.ids.length;p.ids.push(id);
+}
+function createState(num=1){
+  const n=bound(num|0,1,LEVELS.length),l=LEVELS[n-1],rnd=mulberry32(l.seed);
+  const piles=pileField(rnd),coins=[],totals=l.totals.slice();
+  const remaining=totals.slice(),count=totals.reduce((a,b)=>a+b,0);
+  const player={x:0,z:CFG.START,yaw:0,pitch:CFG.TILT,vx:0,vz:0};
+  const stations=totals.map((_,type)=>({type,x:(l.order.indexOf(type)-1)*CFG.STATION_X,y:1.05,z:CFG.STATION_Z}));
+  const g={n,player,stations,piles,coins,totals,slots:Array(CFG.SLOTS).fill(-1),active:-1,banked:[0,0,0],count:0,history:[]};
+  const distribution=[],heights=Array(piles.length).fill(1);
+  let sum=0;
+  for(const p of piles)distribution.push(sum+=p.weight);
+  for(let i=piles.length;i<count;i++){
+    const r=rnd()*sum;
+    let lo=0,hi=piles.length-1;
+    while(lo<hi){const j=(lo+hi)>>1;if(distribution[j]<r)lo=j+1;else hi=j;}
+    if(heights[lo]>=CFG.LAYERS){i--;continue;}
+    heights[lo]++;
   }
+  for(const p of piles){
+    const lean=(rnd()-.5)*.49;
+    for(let j=0;j<heights[p.i];j++){
+      const id=coins.length,top=j===heights[p.i]-1;
+      const prev=coins[id-1];
+      let r=rnd()*(count-id);
+      const common=j&&p.tower&&remaining[prev.type]&&rnd()<.86;
+      let type=common?prev.type:r<remaining[0]?0:r<remaining[0]+remaining[1]?1:2;
+      if(id===count-1)type=remaining.findIndex(v=>v>0);
+      remaining[type]--;
+      const size=p.size*(p.tower?1:.924+.154*rnd());
+      const loose=p.tower?.022:CFG.SCATTER;
+      const tilt=p.tower?.026:top?.47:.127;
+      const c={id,type,home:p.i,size,dx:(rnd()-.5)*loose,dz:(rnd()-.5)*loose,
+        rx:(rnd()-.5)*tilt+(top&&!p.tower?lean*.52:0),rz:(rnd()-.5)*tilt,ry:(rnd()-.5)*2.21,
+        tone:.84+.20*rnd()};
+      // Y axis of the minted cylinder after the ZXY rotation in coinBatch.
+      c.nx=-Math.sin(c.rz)*Math.cos(c.rx);
+      c.ny=Math.cos(c.rz)*Math.cos(c.rx);
+      c.nz=Math.sin(c.rx);
+      coins.push(c);place(g,id,p.i);
+    }
+  }
+  // The last frame of the reel and the first visible coin use the same
+  // die. On the first dive, three centre presses teach all three metals.
+  // Exchange stamps only. No coins are created or silently collected.
+  const exposed=[],tutorial=n===1?[l.medallion,1,2]:[l.medallion];
+  for(const stamp of tutorial){
+    const c=coins[aimCoin(g)];
+    if(!c)break;
+    if(c.type!==stamp){
+      const other=coins.find(v=>v.type===stamp&&v.layer===0&&!exposed.includes(v));
+      if(other){other.type=c.type;c.type=stamp;}
+    }
+    exposed.push(c);piles[c.pile].ids.pop();
+  }
+  for(const c of exposed.reverse())piles[c.pile].ids.push(c.id);
+  return g;
 }
-function locationOf(g,id){
-  const c=g.coins[id],a=g.piles[c.p],b=g.piles[g.spots[c.p]];
-  return {x:c.x+(b.x-a.x),y:c.y+(b.y-a.y)};
-
+// A view ray is shared by the crosshair, touch picking and the offline tests.
+// x and y are normalised screen positions, with (0,0) at top left.
+function fieldOfView(aspect){
+  return bound(1.605-.31*(aspect-.46),1.38,1.66);
 }
-function cloneState(g){
-  return {...g,spots:g.spots.slice(),piles:g.piles.map(p=>({...p,ids:p.ids.slice()})),
-    banked:g.banked.slice(),held:g.held.slice(),history:g.history.slice()};
+function cameraView(g,aspect=.46,eye=CFG.EYE){
+  const p=g.player,cy=Math.cos(p.yaw),sy=Math.sin(p.yaw),cp=Math.cos(p.pitch),sp=Math.sin(p.pitch);
+  const fov=fieldOfView(aspect);
+  return {x:p.x,y:eye,z:p.z,cy,sy,cp,sp,aspect,fov,tan:Math.tan(fov*.5)};
 }
-function metal(g){ return g.held.length?g.coins[g.held[0]].type:-1; }
-function isWin(g){return g.count===g.coins.length;}
-function stars(g){
-  const par=LEVELS[g.n-1].par;
-  return g.history.length<=par ? 3 : g.history.length<=Math.floor(par*CFG.MEDAL) ? 2 : 1;
+function project(view,c){
+  const x=c.x-view.x,y=c.y-view.y,z=c.z-view.z;
+  const fore=x*view.sy-z*view.cy,d=fore*view.cp+y*view.sp;
+  if(d<.02)return null;
+  const k=.5/(view.tan*d);
+  return {x:.5+(x*view.cy+z*view.sy)*k/view.aspect,y:.5-(y*view.cp-fore*view.sp)*k,size:(c.size||1)*k,d};
 }
-function legalMoves(g){
-  if(g.held.length>=CFG.STACK)return [];
-  const type=metal(g),ids=[];
+// Finite cylinder intersection. A near rim must occlude the coins behind
+// it, including when a player targets the side of a stack while walking.
+function discDistance(c,view,x,y,z,len2){
+  const u=view.x-c.x,v=view.y-c.y,w=view.z-c.z;
+  const h=u*c.nx+v*c.ny+w*c.nz,slope=x*c.nx+y*c.ny+z*c.nz;
+  const r=c.size*.495,half=c.size*.0725;
+  let lo=0,hi=Infinity;
+  if(Math.abs(slope)<1e-8){
+    if(Math.abs(h)>half)return Infinity;
+  }else{
+    const a=(-half-h)/slope,b=(half-h)/slope;
+    hi=Math.max(a,b);lo=Math.max(0,Math.min(a,b));
+    if(hi<lo)return Infinity;
+  }
+  const a=len2-slope*slope,b=u*x+v*y+w*z-h*slope,c0=u*u+v*v+w*w-h*h-r*r;
+  if(a<1e-8)return c0<=0?lo:Infinity;
+  const disc=b*b-a*c0;
+  if(disc<0)return Infinity;
+  const root=Math.sqrt(disc);
+  lo=Math.max(lo,(-b-root)/a);hi=Math.min(hi,(-b+root)/a);
+  return lo<=hi?lo:Infinity;
+}
+function aimCoin(g,u=.5,w=.5,view=cameraView(g)){
+  const dx=(2*u-1)*view.tan*view.aspect,dy=(1-2*w)*view.tan;
+  const f=view.cp-dy*view.sp;
+  const rx=f*view.sy+dx*view.cy,ry=view.sp+dy*view.cp,rz=-f*view.cy+dx*view.sy;
+  if(ry>=-.043)return -1;
+  const len2=1+dx*dx+dy*dy,h2=rx*rx+rz*rz;
+  let hit=-1,depth=Infinity,near=-1,best=Infinity;
   for(const p of g.piles){
-    const id=p.ids[p.ids.length-1];
-    if(id!==undefined && (type<0||g.coins[id].type===type)) ids.push(id);
+    const c=g.coins[p.ids[p.ids.length-1]];
+    if(!c)continue;
+    const ax=c.x-view.x,az=c.z-view.z;
+    if(ax*ax+az*az>CFG.REACH*CFG.REACH)continue;
+    const gap=(p.x-view.x)*rz-(p.z-view.z)*rx;
+    if(gap*gap>.69*.69*h2)continue;
+    if(gap*gap<=.45*.45*h2+1e-9){
+      for(let j=p.ids.length-1;j>=0;j--){
+        const q=g.coins[p.ids[j]];
+        const d=discDistance(q,view,rx,ry,rz,len2);
+        if(d<depth){hit=c.id;depth=d;}
+      }
+    }
+    if(hit>=0)continue;
+    // The tiny gap between rims is tolerated, but never reaches behind
+    // the player or past arm's reach. One press still moves one coin.
+    const at=(c.y+.071*c.size-view.y)/ry;
+    if(at<=0)continue;
+    const ex=rx*at-ax,ez=rz*at-az,sq=ex*ex+ez*ez,radius=c.size*.50;
+    const extra=.048*at/Math.max(.49,-ry);
+    if(sq>(radius+extra)**2)continue;
+    const score=(Math.sqrt(sq)-radius)/at;
+    if(score<best){best=score;near=c.id;}
   }
-  return ids;
+  return hit<0?near:hit;
 }
-// Pick a specific face. A coin can occupy exactly one of three places:
-// pile, hand, or a committed throw. All pointer, keyboard and bot input uses this.
+function turnTo(g,c,eye=CFG.EYE){
+  const x=c.x-g.player.x,z=c.z-g.player.z;
+  return {yaw:Math.atan2(x,-z),pitch:bound(Math.atan2(c.y-eye,Math.hypot(x,z)),CFG.LOOK_DOWN,CFG.LOOK_UP)};
+}
+// Exact exponential velocity solution between changes in thumb input.
+function walk(g,right,forward,dt){
+  if(!(dt>0)||!Number.isFinite(dt))return 0;
+  const p=g.player,h=Math.hypot(right,forward),s=CFG.SPEED/Math.max(1,h);
+  const a=Math.sin(p.yaw),b=Math.cos(p.yaw),vx=(right*b+forward*a)*s,vz=(right*a-forward*b)*s;
+  const tau=h>.001?CFG.ACCEL:CFG.BRAKE,k=-Math.expm1(-dt/tau);
+  const x=bound(p.x+vx*dt+(p.vx-vx)*k*tau,-CFG.WALL,CFG.WALL);
+  const z=bound(p.z+vz*dt+(p.vz-vz)*k*tau,CFG.FRONT,CFG.BACK);
+  const distance=Math.hypot(p.x-x,p.z-z);
+  p.vx+=(vx-p.vx)*k;p.vz+=(vz-p.vz)*k;
+  if(x===CFG.WALL||x===-CFG.WALL)p.vx=0;
+  if(z===CFG.FRONT||z===CFG.BACK)p.vz=0;
+  p.x=x;p.z=z;
+  return distance;
+}
+function remember(g,entry){
+  g.history.push({...entry,active:g.active});
+  if(g.history.length>120)g.history.shift();
+}
+function selectSlot(g,slot){
+  if(!Number.isInteger(slot)||!(g.slots[slot]>=0))return false;
+  g.active=slot;return true;
+}
+function nextSlot(g){
+  g.active=g.slots.findLastIndex(id=>id>=0);
+}
 function collect(g,id){
-  const c=g.coins[id], type=metal(g);
-  if(!c||g.held.length>=CFG.STACK||(type!==-1&&c.type!==type))return false;
-  const stack=g.piles[c.p].ids;
-  if(stack[stack.length-1]!==id)return false;
-  g.held.push(stack.pop());return true;
+  const slot=g.slots.indexOf(-1);
+  if(slot===-1||!Number.isInteger(id)||!accessible(g,id))return false;
+  const c=g.coins[id];
+  remember(g,{kind:'take',id,slot,pile:c.pile,returned:c.returned});
+  g.piles[c.pile].ids.pop();c.pile=-1;
+  g.slots[slot]=id;g.active=slot;
+  return true;
 }
-// x,y below are in screen units. A renderer may substitute projected face centers
-// in the same coordinate system as the pointer. The solver uses the virtual plane.
-function sweep(g,x,y,points=null,reach=1){
-  const start=g.held.length, todo=legalMoves(g).map(id=>{
-    const p=points?.[id]||locationOf(g,id);
-    return {id,d:Math.hypot(p.x-x,(p.y-y)*1.13)};
-  }).sort((a,b)=>a.d-b.d||a.id-b.id);
-  if(!todo.length||(!start&&todo[0].d>CFG.TOUCH*reach))return [];
-  for(const it of todo){
-    if(it.d>CFG.SCOOP*reach)break;
-    collect(g,it.id);
-  }
-  const m=metal(g);
-  if(g.held.length>start&&g.totals[m]-g.banked[m]-g.held.length<=CFG.FINAL){
-    for(const id of legalMoves(g)) collect(g,id);
-  }
-  return g.held.slice(start);
+function deposit(g,m=nearestChest(g)){
+  const c=activeCoin(g);
+  if(!c||m!==c.type||nearestChest(g)!==m)return false;
+  remember(g,{kind:'bank',id:c.id,slot:g.active});
+  g.slots[g.active]=-1;nextSlot(g);
+  c.pile=-2;g.banked[m]++;g.count++;
+  return true;
 }
-function deposit(g,type){
-  if(!g.held.length||type!==metal(g))return false;
-  const ids=g.held;
-  g.history.push({type,ids});g.count+=ids.length;g.banked[type]+=ids.length;
-  g.held=[];settlePiles(g);return true;
+function dropCoin(g){
+  const c=activeCoin(g);if(!c)return false;
+  const v=g.player,length=bound((CFG.EYE-.23)/Math.tan(Math.max(.12,-v.pitch)),.94,2.52);
+  const target={x:v.x+Math.sin(v.yaw)*length,z:v.z-Math.cos(v.yaw)*length};
+  let min=Infinity,where=-1;
+  for(const p of g.piles){
+    if(p.ids.length>=CFG.LAYERS)continue;
+    const dist=flatDist(p,target)+p.ids.length*.029;
+    if(dist<min){min=dist;where=p.i;}
+  }
+  if(where<0)return false;
+  remember(g,{kind:'drop',id:c.id,slot:g.active});
+  g.slots[g.active]=-1;nextSlot(g);
+  place(g,c.id,where,true);
+  return true;
 }
 function undoMove(g){
-  let ids=g.held;
-  if(ids.length)g.held=[];
-  else{
-    const last=g.history.pop();
-    if(!last)return false;
-    ids=last.ids;g.count-=ids.length;g.banked[last.type]-=ids.length;
+  const op=g.history.pop();if(!op)return false;
+  const c=g.coins[op.id];
+  if(op.kind==='take'){
+    g.slots[op.slot]=-1;place(g,op.id,op.pile,op.returned);
+  }else{
+    if(op.kind==='drop')g.piles[c.pile].ids.pop();
+    if(op.kind==='bank'){g.banked[c.type]--;g.count--;}
+    g.slots[op.slot]=op.id;c.pile=-1;
   }
-  for(let i=ids.length-1;i>=0;i--){
-    const id=ids[i];g.piles[g.coins[id].p].ids.push(id);
-  }
-  settlePiles(g);
-  return ids;
+  g.active=op.active;
+  return op;
 }
-function applyMove(g,ids){
-  if(!Array.isArray(ids)||ids.length===0||g.held.length)return false;
-  for(const id of ids){
-    if(!collect(g,id)){if(g.held.length)undoMove(g);return false;}
-  }
-  return deposit(g,metal(g));
+// Save only earned progress and differences from the seeded floor, never
+// a second copy of the geometry, temporary particles, or physics buffers.
+function progressOf(g){
+  const bank=[],drops=[],p=g.player;
+  for(const c of g.coins)if(c.pile===-2)bank.push(c.id);
+  for(const pile of g.piles)for(const id of pile.ids)if(g.coins[id].returned)drops.push([pile.i,id]);
+  return {seed:LEVELS[g.n-1].seed,bank,drops,slots:g.slots.slice(),active:g.active,pose:[p.x,p.z,p.yaw,p.pitch]};
 }
-// Bot takes the fullest visible color and follows a contiguous path until full.
-// A weaker player stops when the next exposed group is across the board.
-function nextGrab(g,style='greedy',rnd=mulberry32(1)){
-  const s=cloneState(g),available=legalMoves(s);
-  if(!s.held.length&&!available.length)return [];
-  const counts=[0,0,0];
-  for(const id of available)counts[g.coins[id].type]++;
-  const target=s.held.length?metal(s):style==='greedy'?counts.indexOf(Math.max(...counts))
-    :g.coins[available[Math.floor(rnd()*available.length)]].type;
-  let last=null;
-  while(s.held.length<CFG.STACK){
-    const ids=legalMoves(s).filter(id=>s.coins[id].type===target);
-    if(!ids.length)break;
-    if(last)ids.sort((a,b)=>dist(a)-dist(b)||a-b);
-    function dist(id){const c=locationOf(s,id);return Math.hypot(c.x-last.x,c.y-last.y);}
+function restoreState(n,data){
+  const g=createState(n);
+  if(!data||data.seed!==LEVELS[g.n-1].seed)return g;
+  try{
+    const {bank,slots,active,drops,pose}=data;
+    if(!Array.isArray(bank)||!Array.isArray(slots)||!Array.isArray(drops)||slots.length!==CFG.SLOTS)return g;
+    const taken=new Set();
+    function check(id){
+      if(!Number.isInteger(id)||!g.coins[id]||taken.has(id))throw Error('coin');
+      taken.add(id);
+    }
+    for(const id of bank)check(id);
+    for(const id of slots)if(id!==-1)check(id);
+    for(const [p,id] of drops){if(!Number.isInteger(p)||!g.piles[p])throw Error('pile');check(id);}
+    for(const pile of g.piles){
+      const ids=pile.ids;pile.ids=[];
+      for(const id of ids)if(!taken.has(id))place(g,id,pile.i);
+    }
+    for(const [p,id] of drops){
+      if(g.piles[p].ids.length>=CFG.LAYERS)throw Error('height');
+      place(g,id,p,true);
+    }
+    for(const id of bank){const c=g.coins[id];c.pile=-2;g.banked[c.type]++;g.count++;}
+    for(const id of slots)if(id>=0)g.coins[id].pile=-1;
+    g.slots=slots.slice();if(!selectSlot(g,active))nextSlot(g);
+    if(Array.isArray(pose)&&pose.length===4&&pose.every(Number.isFinite)){
+      g.player.x=bound(pose[0],-CFG.WALL,CFG.WALL);
+      g.player.z=bound(pose[1],CFG.FRONT,CFG.BACK);
+      g.player.yaw=wrapAngle(pose[2]);g.player.pitch=bound(pose[3],CFG.LOOK_DOWN,CFG.LOOK_UP);
+    }
+    return g;
+  }catch{return createState(n);}
+}
+function nearestFace(g,wanted=-1,from=g.player){
+  let best=Infinity,face=-1;
+  for(const p of g.piles){
+    const c=g.coins[p.ids[p.ids.length-1]];
+    if(!c||(wanted>=0&&c.type!==wanted))continue;
+    const dist=(c.x-from.x)**2+(c.z-from.z)**2;
+    if(dist<best){best=dist;face=c.id;}
+  }
+  return face;
+}
+// The headless bot chooses individual targets. Travel is compressed only by
+// the simulator or debug bot. Both still use the same reach and chest rules.
+function nextAction(g,style='greedy',rnd=mulberry32(1)){
+  const hand=heldCount(g),full=hand===CFG.SLOTS,last=hand+g.count===g.coins.length;
+  const unloading=hand>0&&g.history.at(-1)?.kind==='bank';
+  if(!full&&!last&&!unloading&&(hand===0||!(style==='novice'&&rnd()<.34||style==='random'&&rnd()<.48))){
+    let id=-1;
     if(style==='random'){
-      collect(s,ids[Math.floor(rnd()*ids.length)]);
-      if(rnd()<.67)break;
+      const from=Math.floor(rnd()*g.piles.length);
+      for(let k=0;k<g.piles.length;k++){
+        const pile=g.piles[(from+k)%g.piles.length];
+        if(pile.ids.length){id=pile.ids.at(-1);break;}
+      }
     }else{
-      if(last&&style==='novice'&&dist(ids[0])>CFG.SCOOP*1.6)break;
-      last=locationOf(s,ids[0]);
-      sweep(s,last.x,last.y);
+      if(style==='greedy')id=nearestFace(g,metal(g));
+      if(id<0)id=nearestFace(g);
+    }
+    if(id>=0){
+      const c=g.coins[id];
+      return {kind:'take',id,x:c.x,z:Math.min(CFG.BACK,c.z+1.82)};
     }
   }
-  return s.held;
+  if(!hand)return null;
+  const s=station(g,metal(g));
+  return {kind:'bank',id:activeCoin(g).id,x:s.x,z:s.z+2.42};
+}
+function followAction(g,op){
+  if(!op)return false;
+  const target=op.kind==='take'?g.coins[op.id]:station(g,metal(g));
+  if(!target)return false;
+  const p=g.player;p.x=bound(op.x,-CFG.WALL,CFG.WALL);p.z=bound(op.z,CFG.FRONT,CFG.BACK);
+  p.vx=p.vz=0;Object.assign(p,turnTo(g,target));
+  return op.kind==='take'?collect(g,op.id):deposit(g);
 }
 function solve(g,style='greedy',seed=1){
-  const s=cloneState(g),turns=[],rnd=mulberry32(seed);
-  if(s.held.length)undoMove(s);
-  while(!isWin(s)&&turns.length<s.coins.length){
-    const ids=nextGrab(s,style,rnd);
-    if(!applyMove(s,ids))throw Error('Stalled on level '+s.n);
-    turns.push(ids);
+  const s=restoreState(g.n,progressOf(g)),ops=[],rnd=mulberry32(seed);
+  while(!isWin(s)&&ops.length<=2*g.coins.length){
+    const op=nextAction(s,style,rnd);
+    if(!followAction(s,op))throw Error('Stalled in hall '+s.n);
+    ops.push(op);
   }
-  return turns;
+  return ops;
 }
 /* КОНЕЦ ЯДРА */
 </script>
-<script src="vendor/three.js?v=14e68f5a2d73"></script>
-<script src="assets/mint.js?v=14e68f5a2d73"></script>
-<script src="assets/baron.js?v=14e68f5a2d73"></script>
-<script src="assets/vault.js?v=14e68f5a2d73"></script>
-<script src="assets/scenery.js?v=14e68f5a2d73"></script>
-<script src="assets/cinema.js?v=14e68f5a2d73"></script>
-<script src="assets/table.js?v=14e68f5a2d73"></script>
-<script src="assets/audio.js?v=14e68f5a2d73"></script>
-<script src="assets/fx.js?v=14e68f5a2d73"></script>
-<script src="assets/ui.js?v=14e68f5a2d73"></script>
-<script src="assets/game.js?v=14e68f5a2d73"></script>
+<script src="vendor/three.js?v=492dcae2fb90"></script>
+<script src="assets/mint.js?v=492dcae2fb90"></script>
+<script src="assets/baron.js?v=492dcae2fb90"></script>
+<script src="assets/vault.js?v=492dcae2fb90"></script>
+<script src="assets/scenery.js?v=492dcae2fb90"></script>
+<script src="assets/cinema.js?v=492dcae2fb90"></script>
+<script src="assets/gallery.js?v=492dcae2fb90"></script>
+<script src="assets/coffer.js?v=492dcae2fb90"></script>
+<script src="assets/paw.js?v=492dcae2fb90"></script>
+<script src="assets/hall.js?v=492dcae2fb90"></script>
+<script src="assets/controls.js?v=492dcae2fb90"></script>
+<script src="assets/audio.js?v=492dcae2fb90"></script>
+<script src="assets/fx.js?v=492dcae2fb90"></script>
+<script src="assets/ui.js?v=492dcae2fb90"></script>
+<script src="assets/game.js?v=492dcae2fb90"></script>
 </body>
 </html>
